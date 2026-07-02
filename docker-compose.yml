@@ -1,0 +1,52 @@
+version: "3.8"
+
+# Infrastructure for the Real-Time Bidding Platform.
+# Spins up MySQL (relational data), Redis (hot cache for current
+# highest bid), and LocalStack (emulates AWS DynamoDB + SQS locally
+# so the app can be developed and demoed without a real AWS account).
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: bidding-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: bidding_platform
+      MYSQL_USER: bidding_user
+      MYSQL_PASSWORD: bidding_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: bidding-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  localstack:
+    image: localstack/localstack:3.0
+    container_name: bidding-localstack
+    restart: unless-stopped
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=dynamodb,sqs
+      - DEBUG=0
+      - DEFAULT_REGION=us-east-1
+      - PERSISTENCE=1
+    volumes:
+      - localstack_data:/var/lib/localstack
+      - ./localstack-init:/etc/localstack/init/ready.d
+
+volumes:
+  mysql_data:
+  localstack_data:
